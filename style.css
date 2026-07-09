@@ -1,0 +1,16 @@
+body {
+  margin: 0;
+  display: flex;
+  font-family: Arial;
+}
+
+#panel {
+  width: 220px;
+  background: #000000;
+  color: rgb(255, 255, 255);
+  padding: 10px;
+}
+
+canvas {
+  background: whitesmoke;
+}

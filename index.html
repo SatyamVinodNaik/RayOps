@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D Light Simulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-color: #0d0d12;
+      --panel-bg: rgba(20, 20, 30, 0.65);
+      --panel-border: rgba(255, 255, 255, 0.08);
+      --accent: #6ee7b7; /* Neon mint */
+      --accent-hover: #34d399;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg-color);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+    }
+
+    #ui {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 24px;
+      border-radius: 16px;
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 260px;
+      user-select: none;
+    }
+
+    .ui-header {
+      margin-bottom: 4px;
+    }
+
+    .ui-header h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .ui-header p {
+      margin: 2px 0 0 0;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+
+    .ui-body {
+      max-height: 500px;
+      overflow: hidden;
+      transition: max-height 0.4s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease, margin-top 0.3s ease;
+      opacity: 1;
+    }
+    
+    .ui-body.collapsed {
+      max-height: 0;
+      opacity: 0;
+      margin-top: -8px; /* absorb header padding */
+      pointer-events: none;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+
+    /* Range Slider Styling */
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      background: transparent;
+      margin: 8px 0;
+    }
+    input[type=range]:focus {
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 6px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+    input[type=range]:hover::-webkit-slider-runnable-track {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    input[type=range]::-webkit-slider-thumb {
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      box-shadow: 0 0 12px rgba(110, 231, 183, 0.6);
+      transition: transform 0.15s ease;
+    }
+    input[type=range]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 0 16px rgba(110, 231, 183, 0.8);
+    }
+
+    /* Toggle Switch Styling */
+    .switch-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input { 
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: rgba(255, 255, 255, 0.1);
+      transition: .4s cubic-bezier(0.4, 0.0, 0.2, 1);
+      border-radius: 24px;
+      border: 1px solid var(--panel-border);
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #cbd5e1;
+      transition: .4s cubic-bezier(0.4, 0.0, 0.2, 1);
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: rgba(110, 231, 183, 0.15);
+      border-color: var(--accent);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+      background-color: var(--accent);
+      box-shadow: 0 0 10px rgba(110, 231, 183, 0.5);
+    }
+
+    /* Action Button Styling */
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-btn {
+      background: rgba(110, 231, 183, 0.15);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 1.2rem;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(110, 231, 183, 0.25);
+      box-shadow: 0 0 12px rgba(110, 231, 183, 0.4);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: translateY(1px);
+    }
+
+    canvas {
+      display: block;
+      background: var(--bg-color); 
+    }
+  </style>
+</head>
+<body>
+
+<div id="ui">
+  <div class="ui-header" id="uiHeader" style="cursor: grab; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+      <h1>Light Sim</h1>
+      <p>2D Raytracing Engine <span style="opacity: 0.5; font-size: 0.75rem;">(drag)</span></p>
+    </div>
+    <div id="uiToggleBtn" style="cursor: pointer; padding: 4px; font-size: 1.2rem; color: var(--accent); user-select: none; transition: transform 0.3s; line-height: 1;">▼</div>
+  </div>
+  
+  <div id="uiBody" class="ui-body">
+  
+  <div class="control-group">
+    <div class="control-row">
+      <span>Ray Density</span>
+      <span id="rayCountDisplay" style="color: var(--accent); font-weight: 600;">360</span>
+    </div>
+    <input type="range" id="raySlider" min="60" max="720" value="360" step="10">
+  </div>
+  
+  <div class="control-group">
+    <div class="control-row">
+      <span>Camera Zoom</span>
+      <span id="zoomCountDisplay" style="color: var(--accent); font-weight: 600;">1.0x</span>
+    </div>
+    <input type="range" id="zoomSlider" min="20" max="200" value="100" step="1">
+  </div>
+  
+  <div class="control-group" style="padding-top: 4px;">
+    <label class="switch-label">
+      Shadows
+      <div class="switch">
+        <input type="checkbox" id="shadowToggle" checked>
+        <span class="slider"></span>
+      </div>
+    </label>
+  </div>
+  
+  <div class="control-group">
+    <label class="switch-label">
+      Reflections
+      <div class="switch">
+        <input type="checkbox" id="reflectionToggle" checked>
+        <span class="slider"></span>
+      </div>
+    </label>
+  </div>
+
+  <div class="control-group">
+    <label class="switch-label">
+      Animate Orbits
+      <div class="switch">
+        <input type="checkbox" id="animateToggle">
+        <span class="slider"></span>
+      </div>
+    </label>
+  </div>
+
+  <div class="control-group" style="padding-top: 4px;">
+    <label class="control-row">
+      <span>Obstacles</span>
+      <div class="btn-group">
+        <button id="removeObstacleBtn" class="icon-btn">−</button>
+        <span id="obstacleCount" style="color: var(--accent); font-weight: 600; width: 20px; text-align: center;">3</span>
+        <button id="addObstacleBtn" class="icon-btn">+</button>
+      </div>
+    </label>
+  </div>
+  
+  </div> <!-- end ui-body -->
+</div>
+
+<canvas id="canvas"></canvas>
+<script src="script.js"></script>
+
+</body>
+</html>
